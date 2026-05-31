@@ -3,24 +3,17 @@ export const REGIONS = [
   { label: 'Taiwan', value: 'TW' },
   { label: 'United States', value: 'US' },
   { label: 'Korea', value: 'KR' },
-  { label: 'Japan', value: 'JP' },
-  { label: 'Hong Kong', value: 'HK' },
-  { label: 'Singapore', value: 'SG' },
   { label: 'United Kingdom', value: 'GB' },
-  { label: 'India', value: 'IN' },
 ];
 
 export const CATEGORIES = [
   { label: 'All categories', value: '' },
   { label: 'Music', value: '10' },
-  { label: 'Gaming', value: '20' },
   { label: 'News', value: '25' },
-  { label: 'Education', value: '27' },
   { label: 'Entertainment', value: '24' },
   { label: 'Sports', value: '17' },
   { label: 'Tech', value: '28' },
   { label: 'People & Blogs', value: '22' },
-  { label: 'Film & Animation', value: '1' },
 ];
 
 export const CATEGORY_MAP = {

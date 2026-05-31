@@ -4,9 +4,9 @@
 
 ## 功能
 
-- **不同地區熱門影片**：支援 Global、Taiwan、US、Korea、Japan、Hong Kong、Singapore 等地區切換。
+- **不同地區熱門影片**：支援 Global、Taiwan、US、Korea、United Kingdom 等地區切換。
 - **關鍵字搜尋爆款影片**：輸入關鍵字後搜尋高觀看數影片，並支援依觀看數、按讚數、發布時間、互動率排序。
-- **分類熱門影片**：支援 Music、Gaming、News、Education、Entertainment、Sports、Tech 等分類，並可搭配地區篩選。
+- **分類熱門影片**：支援 Music、News、Entertainment、Sports、Tech、People & Blogs 等分類，並可搭配地區篩選。
 - **特定頻道分析**：支援頻道名稱、Channel ID、@handle、YouTube 頻道 URL；顯示近期熱門影片、平均觀看數、互動率、發布頻率、最佳影片與標題主題。
 - **卡片牆 UI**：每張卡片包含縮圖、標題、頻道、觀看數、按讚數、留言數、發布多久、發布日期、分類、互動率與 YouTube 連結。
 - **基本錯誤處理**：缺少 API key、API quota/error、找不到頻道等情境會顯示提示。
