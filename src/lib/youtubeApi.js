@@ -2,6 +2,8 @@ import { CATEGORY_MAP } from '../constants/options.js';
 import { getPublishedAfter, normalizeVideo, sortVideos, summarizeChannelStats } from './videoMetrics.js';
 
 const API_BASE = 'https://www.googleapis.com/youtube/v3';
+const DEFAULT_SEARCH_WINDOW = '30d';
+const DEFAULT_CHANNEL_WINDOW = '90d';
 
 function getApiKey() {
   return import.meta.env.VITE_YOUTUBE_API_KEY;
@@ -45,20 +47,20 @@ export async function fetchTrendingVideos({ region = 'TW', categoryId = '', maxR
   return payload.items.map((item) => normalizeVideo(item, { categoryMap: CATEGORY_MAP }));
 }
 
-export async function searchViralVideos({ query, sortBy = 'views', timeRange = '30d', maxResults = 24 } = {}) {
+export async function searchViralVideos({ query, sortBy = 'views', maxResults = 24 } = {}) {
   if (!query?.trim()) return [];
-  return searchVideos({ query: query.trim(), sortBy, timeRange, maxResults });
+  return searchVideos({ query: query.trim(), sortBy, maxResults });
 }
 
-export async function fetchCategoryViralVideos({ categoryId = '', region = 'TW', sortBy = 'views', timeRange = '30d', query = '', maxResults = 24 } = {}) {
-  return searchVideos({ query, categoryId, region, sortBy, timeRange, maxResults });
+export async function fetchCategoryViralVideos({ categoryId = '', region = 'TW', sortBy = 'views', query = '', maxResults = 24 } = {}) {
+  return searchVideos({ query, categoryId, region, sortBy, maxResults });
 }
 
-export async function fetchDashboardSections({ sections, region = 'TW', sortBy = 'views', timeRange = '30d', maxResultsPerSection = 6 } = {}) {
+export async function fetchDashboardSections({ sections, region = 'TW', sortBy = 'views', maxResultsPerSection = 6 } = {}) {
   const results = [];
 
   for (const section of sections) {
-    const cacheKey = `dashboard:${section.key}:${region}:${sortBy}:${timeRange}:${maxResultsPerSection}`;
+    const cacheKey = `dashboard:${section.key}:${region}:${sortBy}:${maxResultsPerSection}`;
     const cached = readSessionCache(cacheKey);
     if (cached) {
       results.push({ ...section, videos: cached, cached: true });
@@ -71,7 +73,6 @@ export async function fetchDashboardSections({ sections, region = 'TW', sortBy =
         query: section.query,
         region,
         sortBy,
-        timeRange,
         maxResults: maxResultsPerSection,
       });
       writeSessionCache(cacheKey, videos);
@@ -84,13 +85,13 @@ export async function fetchDashboardSections({ sections, region = 'TW', sortBy =
   return results;
 }
 
-async function searchVideos({ query = '', categoryId = '', region = 'TW', sortBy = 'views', timeRange = '30d', maxResults = 24 } = {}) {
+async function searchVideos({ query = '', categoryId = '', region = 'TW', sortBy = 'views', maxResults = 24 } = {}) {
   const searchPayload = await youtubeFetch('search', {
     part: 'snippet',
     q: query,
     type: 'video',
     order: sortBy === 'publishedAt' ? 'date' : 'viewCount',
-    publishedAfter: getPublishedAfter(timeRange),
+    publishedAfter: getPublishedAfter(DEFAULT_SEARCH_WINDOW),
     regionCode: region === 'GLOBAL' ? undefined : region,
     videoCategoryId: categoryId,
     maxResults,
@@ -112,7 +113,7 @@ export async function fetchVideosByIds(ids, sortBy = 'views') {
   return sortVideos(payload.items.map((item) => normalizeVideo(item, { categoryMap: CATEGORY_MAP })), sortBy);
 }
 
-export async function analyzeChannel(input, { maxResults = 24, timeRange = '90d', sortBy = 'views' } = {}) {
+export async function analyzeChannel(input, { maxResults = 24, sortBy = 'views' } = {}) {
   if (!input?.trim()) throw new Error('Please enter a channel name, ID, handle, or URL.');
   const channel = await resolveChannel(input.trim());
 
@@ -121,7 +122,7 @@ export async function analyzeChannel(input, { maxResults = 24, timeRange = '90d'
     channelId: channel.id,
     type: 'video',
     order: 'date',
-    publishedAfter: getPublishedAfter(timeRange),
+    publishedAfter: getPublishedAfter(DEFAULT_CHANNEL_WINDOW),
     maxResults,
   });
 

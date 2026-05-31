@@ -6,9 +6,8 @@
 
 - **不同地區熱門影片**：支援 Global、Taiwan、US、Korea、United Kingdom 等地區切換。
 - **首頁 Dashboard**：一打開即可比較 News、Tech、People & Blogs、Music、Film、Tennis（ATP/WTA）與 Baseball（MLB）熱門影片。
-- **時間篩選**：支援最近 24 小時、7 天、30 天、90 天、180 天、365 天，套用於 dashboard、關鍵字搜尋、分類分析與頻道分析。
-- **關鍵字搜尋爆款影片**：輸入關鍵字後搜尋高觀看數影片，並支援依觀看數、按讚數、留言數、發布時間、互動率排序。
-- **分類熱門影片**：支援 Music、News、Entertainment、Sports、Tech、People & Blogs 等分類，並可搭配地區與時間篩選。
+- **關鍵字搜尋**：首頁保留一個 Search keyword 欄位與一個 Search 按鈕，避免重複入口。
+- **分類熱門影片**：支援 Music、News、Entertainment、Sports、Tech、People & Blogs 等分類，並可搭配地區篩選。
 - **特定頻道分析**：支援頻道名稱、Channel ID、@handle、YouTube 頻道 URL；顯示近期熱門影片、平均觀看數、互動率、發布頻率、最佳影片與標題主題。
 - **卡片牆 UI**：每張卡片包含縮圖、標題、頻道、觀看數、按讚數、留言數、發布多久、發布日期、分類、互動率與 YouTube 連結。
 - **基本錯誤處理**：缺少 API key、API quota/error、找不到頻道等情境會顯示提示。
@@ -97,10 +96,10 @@ npm run dev
 http://localhost:5173
 ```
 
-## 時間篩選邏輯
+## 預設分析邏輯
 
-- Dashboard、Keyword Search、Category Analysis、Channel Analysis 使用 `publishedAfter` 模擬分析期間。
-- 可選期間：Last 24 hours、Last 7 days、Last 30 days、Last 90 days、Last 180 days、Last 365 days。
+- Dashboard、Keyword Search、Category 使用近 30 天發布的影片作為簡單預設，依所選排序欄位排序。
+- Channel Analysis 使用近 90 天發布的影片作為簡單預設。
 - Official trending tab 使用 YouTube `chart=mostPopular`，代表 YouTube 官方目前熱門榜；YouTube API 不提供固定「本週 / 本月」官方熱門榜。
 - Sports dashboard 已拆成使用者關注的 Tennis（ATP/WTA）與 Baseball（MLB）兩個內容區塊。
 
