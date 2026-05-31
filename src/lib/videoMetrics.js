@@ -45,6 +45,8 @@ export function normalizeVideo(item, options = {}) {
   const views = toNumber(statistics.viewCount);
   const likes = toNumber(statistics.likeCount);
   const comments = toNumber(statistics.commentCount);
+  const duration = item.contentDetails?.duration ?? '';
+  const durationSeconds = parseIsoDurationSeconds(duration);
 
   return {
     id,
@@ -61,6 +63,8 @@ export function normalizeVideo(item, options = {}) {
     views,
     likes,
     comments,
+    duration,
+    durationSeconds,
     publishedAt: snippet.publishedAt,
     publishedDate: snippet.publishedAt ? new Date(snippet.publishedAt).toLocaleDateString() : 'Unknown',
     relativeTime: snippet.publishedAt ? formatRelativeTime(snippet.publishedAt) : 'Unknown',
@@ -82,14 +86,33 @@ export function hasChineseOrEnglishTitle(title) {
   const text = String(title ?? '').trim();
   if (!text) return false;
 
-  const hasChineseOrEnglish = /\p{Script=Han}|\p{Script=Latin}/u.test(text);
-  const hasDisallowedScript = /\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul}|\p{Script=Cyrillic}|\p{Script=Arabic}|\p{Script=Thai}|\p{Script=Devanagari}|\p{Script=Hebrew}/u.test(text);
+  const letters = Array.from(text).filter((character) => /\p{Letter}/u.test(character));
+  if (!letters.length) return false;
 
-  return hasChineseOrEnglish && !hasDisallowedScript;
+  return letters.every((character) => /\p{Script=Han}|\p{Script=Latin}/u.test(character));
 }
 
 export function filterChineseOrEnglishTitleVideos(videos) {
   return videos.filter((video) => hasChineseOrEnglishTitle(video.title));
+}
+
+export function parseIsoDurationSeconds(duration) {
+  const match = String(duration ?? '').match(/^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
+  if (!match) return 0;
+
+  const [, days = 0, hours = 0, minutes = 0, seconds = 0] = match.map((value) => toNumber(value));
+  return days * 86_400 + hours * 3_600 + minutes * 60 + seconds;
+}
+
+export function isShortsVideo(video) {
+  const title = String(video?.title ?? '');
+  const durationSeconds = toNumber(video?.durationSeconds);
+
+  return /(^|[\s#])shorts?($|[\s#])/i.test(title) || (durationSeconds > 0 && durationSeconds <= 60);
+}
+
+export function filterDisplayableVideos(videos) {
+  return filterChineseOrEnglishTitleVideos(videos).filter((video) => !isShortsVideo(video));
 }
 
 export function sortVideos(videos, sortBy = 'views') {

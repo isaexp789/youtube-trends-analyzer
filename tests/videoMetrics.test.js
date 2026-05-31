@@ -4,9 +4,12 @@ import {
   formatCount,
   formatRelativeTime,
   getPublishedAfter,
+  filterDisplayableVideos,
   filterChineseOrEnglishTitleVideos,
   hasChineseOrEnglishTitle,
+  isShortsVideo,
   normalizeVideo,
+  parseIsoDurationSeconds,
   sortVideos,
   summarizeChannelStats,
 } from '../src/lib/videoMetrics.js';
@@ -70,6 +73,9 @@ describe('video metrics helpers', () => {
     expect(hasChineseOrEnglishTitle('AI 企業轉型 Roadmap 2026')).toBe(true);
     expect(hasChineseOrEnglishTitle('한국 인기 음악 모음')).toBe(false);
     expect(hasChineseOrEnglishTitle('日本で話題の動画')).toBe(false);
+    expect(hasChineseOrEnglishTitle('Bengal Election Result LIVE | গণনার শুরুতেই কে এগিয়ে')).toBe(false);
+    expect(hasChineseOrEnglishTitle('ভারতে গরু কিনছেনা মুসলিমরা | Indian Cow')).toBe(false);
+    expect(hasChineseOrEnglishTitle('Breaking: Ελληνικά νέα today')).toBe(false);
     expect(hasChineseOrEnglishTitle('🔥🔥 2026 #1')).toBe(false);
   });
 
@@ -79,10 +85,37 @@ describe('video metrics helpers', () => {
       { id: 'chinese', title: '生成式 AI 最新趨勢' },
       { id: 'korean', title: '한국 뉴스 업데이트' },
       { id: 'japanese', title: '今日のニュースまとめ' },
+      { id: 'bengali', title: 'Bengal Election Result LIVE | গণনার শুরুতেই কে এগিয়ে' },
       { id: 'empty', title: '' },
     ];
 
     expect(filterChineseOrEnglishTitleVideos(videos).map((video) => video.id)).toEqual(['english', 'chinese']);
+  });
+
+  it('parses ISO 8601 video durations into seconds', () => {
+    expect(parseIsoDurationSeconds('PT59S')).toBe(59);
+    expect(parseIsoDurationSeconds('PT1M')).toBe(60);
+    expect(parseIsoDurationSeconds('PT1M1S')).toBe(61);
+    expect(parseIsoDurationSeconds('PT1H2M3S')).toBe(3723);
+    expect(parseIsoDurationSeconds(undefined)).toBe(0);
+  });
+
+  it('identifies shorts by duration or shorts title markers', () => {
+    expect(isShortsVideo({ title: 'Quick AI tip', durationSeconds: 59 })).toBe(true);
+    expect(isShortsVideo({ title: 'Quick AI tip #shorts', durationSeconds: 180 })).toBe(true);
+    expect(isShortsVideo({ title: 'Full AI tutorial', durationSeconds: 61 })).toBe(false);
+  });
+
+  it('filters out non Chinese/English titles and shorts together', () => {
+    const videos = [
+      { id: 'long-en', title: 'Top AI tools for founders', durationSeconds: 120 },
+      { id: 'long-zh', title: '生成式 AI 最新趨勢', durationSeconds: 300 },
+      { id: 'short-en', title: 'AI in 30 seconds', durationSeconds: 30 },
+      { id: 'short-tag', title: 'AI productivity #shorts', durationSeconds: 200 },
+      { id: 'foreign', title: 'Bengal Election Result LIVE | গণনার শুরুতেই কে এগিয়ে', durationSeconds: 600 },
+    ];
+
+    expect(filterDisplayableVideos(videos).map((video) => video.id)).toEqual(['long-en', 'long-zh']);
   });
 
   it('normalizes YouTube API video items into card-ready data', () => {
