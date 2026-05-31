@@ -71,6 +71,20 @@ export function normalizeVideo(item, options = {}) {
   };
 }
 
+export function getPublishedAfter(timeRange = '30d', now = new Date()) {
+  const days = Number(String(timeRange).replace('d', '')) || 30;
+  const date = new Date(now);
+  date.setDate(date.getDate() - days);
+  return date.toISOString();
+}
+
+export function sortVideos(videos, sortBy = 'views') {
+  return [...videos].sort((a, b) => {
+    if (sortBy === 'publishedAt') return new Date(b.publishedAt) - new Date(a.publishedAt);
+    return (toNumber(b[sortBy]) ?? 0) - (toNumber(a[sortBy]) ?? 0);
+  });
+}
+
 export function summarizeChannelStats(videos) {
   const totalViews = videos.reduce((sum, video) => sum + toNumber(video.views), 0);
   const totalLikes = videos.reduce((sum, video) => sum + toNumber(video.likes), 0);

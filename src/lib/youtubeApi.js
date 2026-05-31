@@ -1,5 +1,5 @@
 import { CATEGORY_MAP } from '../constants/options.js';
-import { normalizeVideo, summarizeChannelStats } from './videoMetrics.js';
+import { getPublishedAfter, normalizeVideo, sortVideos, summarizeChannelStats } from './videoMetrics.js';
 
 const API_BASE = 'https://www.googleapis.com/youtube/v3';
 
@@ -45,15 +45,54 @@ export async function fetchTrendingVideos({ region = 'TW', categoryId = '', maxR
   return payload.items.map((item) => normalizeVideo(item, { categoryMap: CATEGORY_MAP }));
 }
 
-export async function searchViralVideos({ query, sortBy = 'views', maxResults = 24 } = {}) {
+export async function searchViralVideos({ query, sortBy = 'views', timeRange = '30d', maxResults = 24 } = {}) {
   if (!query?.trim()) return [];
+  return searchVideos({ query: query.trim(), sortBy, timeRange, maxResults });
+}
 
+export async function fetchCategoryViralVideos({ categoryId = '', region = 'TW', sortBy = 'views', timeRange = '30d', query = '', maxResults = 24 } = {}) {
+  return searchVideos({ query, categoryId, region, sortBy, timeRange, maxResults });
+}
+
+export async function fetchDashboardSections({ sections, region = 'TW', sortBy = 'views', timeRange = '30d', maxResultsPerSection = 6 } = {}) {
+  const results = [];
+
+  for (const section of sections) {
+    const cacheKey = `dashboard:${section.key}:${region}:${sortBy}:${timeRange}:${maxResultsPerSection}`;
+    const cached = readSessionCache(cacheKey);
+    if (cached) {
+      results.push({ ...section, videos: cached, cached: true });
+      continue;
+    }
+
+    try {
+      const videos = await fetchCategoryViralVideos({
+        categoryId: section.categoryId,
+        query: section.query,
+        region,
+        sortBy,
+        timeRange,
+        maxResults: maxResultsPerSection,
+      });
+      writeSessionCache(cacheKey, videos);
+      results.push({ ...section, videos });
+    } catch (error) {
+      results.push({ ...section, videos: [], error: error.message });
+    }
+  }
+
+  return results;
+}
+
+async function searchVideos({ query = '', categoryId = '', region = 'TW', sortBy = 'views', timeRange = '30d', maxResults = 24 } = {}) {
   const searchPayload = await youtubeFetch('search', {
     part: 'snippet',
-    q: query.trim(),
+    q: query,
     type: 'video',
     order: sortBy === 'publishedAt' ? 'date' : 'viewCount',
-    publishedAfter: sortBy === 'publishedAt' ? undefined : recentIsoDate(180),
+    publishedAfter: getPublishedAfter(timeRange),
+    regionCode: region === 'GLOBAL' ? undefined : region,
+    videoCategoryId: categoryId,
     maxResults,
     safeSearch: 'none',
   });
@@ -73,7 +112,7 @@ export async function fetchVideosByIds(ids, sortBy = 'views') {
   return sortVideos(payload.items.map((item) => normalizeVideo(item, { categoryMap: CATEGORY_MAP })), sortBy);
 }
 
-export async function analyzeChannel(input, { maxResults = 18 } = {}) {
+export async function analyzeChannel(input, { maxResults = 24, timeRange = '90d', sortBy = 'views' } = {}) {
   if (!input?.trim()) throw new Error('Please enter a channel name, ID, handle, or URL.');
   const channel = await resolveChannel(input.trim());
 
@@ -82,11 +121,12 @@ export async function analyzeChannel(input, { maxResults = 18 } = {}) {
     channelId: channel.id,
     type: 'video',
     order: 'date',
+    publishedAfter: getPublishedAfter(timeRange),
     maxResults,
   });
 
   const ids = searchPayload.items.map((item) => item.id.videoId).filter(Boolean);
-  const videos = await fetchVideosByIds(ids, 'views');
+  const videos = await fetchVideosByIds(ids, sortBy);
 
   return {
     channel,
@@ -144,6 +184,26 @@ function normalizeChannel(item) {
   };
 }
 
+function readSessionCache(key) {
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (Date.now() - parsed.timestamp > 10 * 60 * 1000) return null;
+    return parsed.value;
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionCache(key, value) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify({ timestamp: Date.now(), value }));
+  } catch {
+    // Cache is a convenience only; ignore storage failures.
+  }
+}
+
 function extractChannelId(input) {
   const match = input.match(/(UC[a-zA-Z0-9_-]{20,})/);
   return match?.[1] ?? null;
@@ -159,17 +219,4 @@ function extractHandle(input) {
   } catch {
     return null;
   }
-}
-
-function sortVideos(videos, sortBy) {
-  return [...videos].sort((a, b) => {
-    if (sortBy === 'publishedAt') return new Date(b.publishedAt) - new Date(a.publishedAt);
-    return (b[sortBy] ?? 0) - (a[sortBy] ?? 0);
-  });
-}
-
-function recentIsoDate(days) {
-  const date = new Date();
-  date.setDate(date.getDate() - days);
-  return date.toISOString();
 }

@@ -16,6 +16,25 @@ export const CATEGORIES = [
   { label: 'People & Blogs', value: '22' },
 ];
 
+export const DASHBOARD_CATEGORIES = [
+  { key: 'news', label: 'News', categoryId: '25', query: 'news' },
+  { key: 'tech', label: 'Tech', categoryId: '28', query: 'technology AI software gadgets' },
+  { key: 'people', label: 'People & Blogs', categoryId: '22', query: 'people vlog lifestyle' },
+  { key: 'music', label: 'Music', categoryId: '10', query: 'music official' },
+  { key: 'film', label: 'Film', categoryId: '1', query: 'film movie trailer cinema' },
+  { key: 'tennis', label: 'Tennis: ATP / WTA', categoryId: '17', query: 'ATP WTA tennis highlights' },
+  { key: 'baseball', label: 'Baseball: MLB', categoryId: '17', query: 'MLB baseball highlights' },
+];
+
+export const TIME_RANGES = [
+  { label: 'Last 24 hours', value: '1d' },
+  { label: 'Last 7 days', value: '7d' },
+  { label: 'Last 30 days', value: '30d' },
+  { label: 'Last 90 days', value: '90d' },
+  { label: 'Last 180 days', value: '180d' },
+  { label: 'Last 365 days', value: '365d' },
+];
+
 export const CATEGORY_MAP = {
   1: 'Film & Animation',
   2: 'Autos & Vehicles',
@@ -37,6 +56,7 @@ export const CATEGORY_MAP = {
 export const SORT_OPTIONS = [
   { label: 'Views', value: 'views' },
   { label: 'Likes', value: 'likes' },
+  { label: 'Comments', value: 'comments' },
   { label: 'Published time', value: 'publishedAt' },
   { label: 'Engagement rate', value: 'engagementRate' },
 ];

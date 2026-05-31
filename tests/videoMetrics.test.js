@@ -3,7 +3,9 @@ import {
   calculateEngagementRate,
   formatCount,
   formatRelativeTime,
+  getPublishedAfter,
   normalizeVideo,
+  sortVideos,
   summarizeChannelStats,
 } from '../src/lib/videoMetrics.js';
 
@@ -40,6 +42,24 @@ describe('video metrics helpers', () => {
     const now = new Date('2026-05-22T12:00:00Z');
     expect(formatRelativeTime('2026-05-20T12:00:00Z', now)).toBe('2 days ago');
     expect(formatRelativeTime('2026-05-22T09:00:00Z', now)).toBe('3 hours ago');
+  });
+
+  it('converts time ranges into publishedAfter timestamps', () => {
+    const now = new Date('2026-05-31T00:00:00Z');
+    expect(getPublishedAfter('7d', now)).toBe('2026-05-24T00:00:00.000Z');
+    expect(getPublishedAfter('30d', now)).toBe('2026-05-01T00:00:00.000Z');
+  });
+
+  it('sorts videos by views, comments, engagement, and published time', () => {
+    const videos = [
+      { id: 'a', views: 10, comments: 5, engagementRate: 1, publishedAt: '2026-05-01T00:00:00Z' },
+      { id: 'b', views: 30, comments: 1, engagementRate: 3, publishedAt: '2026-05-03T00:00:00Z' },
+      { id: 'c', views: 20, comments: 9, engagementRate: 2, publishedAt: '2026-05-02T00:00:00Z' },
+    ];
+    expect(sortVideos(videos, 'views').map((video) => video.id)).toEqual(['b', 'c', 'a']);
+    expect(sortVideos(videos, 'comments').map((video) => video.id)).toEqual(['c', 'a', 'b']);
+    expect(sortVideos(videos, 'engagementRate').map((video) => video.id)).toEqual(['b', 'c', 'a']);
+    expect(sortVideos(videos, 'publishedAt').map((video) => video.id)).toEqual(['b', 'c', 'a']);
   });
 
   it('normalizes YouTube API video items into card-ready data', () => {
