@@ -78,6 +78,20 @@ export function getPublishedAfter(timeRange = '30d', now = new Date()) {
   return date.toISOString();
 }
 
+export function hasChineseOrEnglishTitle(title) {
+  const text = String(title ?? '').trim();
+  if (!text) return false;
+
+  const hasChineseOrEnglish = /\p{Script=Han}|\p{Script=Latin}/u.test(text);
+  const hasDisallowedScript = /\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Hangul}|\p{Script=Cyrillic}|\p{Script=Arabic}|\p{Script=Thai}|\p{Script=Devanagari}|\p{Script=Hebrew}/u.test(text);
+
+  return hasChineseOrEnglish && !hasDisallowedScript;
+}
+
+export function filterChineseOrEnglishTitleVideos(videos) {
+  return videos.filter((video) => hasChineseOrEnglishTitle(video.title));
+}
+
 export function sortVideos(videos, sortBy = 'views') {
   return [...videos].sort((a, b) => {
     if (sortBy === 'publishedAt') return new Date(b.publishedAt) - new Date(a.publishedAt);

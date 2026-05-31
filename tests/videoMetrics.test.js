@@ -4,6 +4,8 @@ import {
   formatCount,
   formatRelativeTime,
   getPublishedAfter,
+  filterChineseOrEnglishTitleVideos,
+  hasChineseOrEnglishTitle,
   normalizeVideo,
   sortVideos,
   summarizeChannelStats,
@@ -60,6 +62,27 @@ describe('video metrics helpers', () => {
     expect(sortVideos(videos, 'comments').map((video) => video.id)).toEqual(['c', 'a', 'b']);
     expect(sortVideos(videos, 'engagementRate').map((video) => video.id)).toEqual(['b', 'c', 'a']);
     expect(sortVideos(videos, 'publishedAt').map((video) => video.id)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('keeps Chinese and English titles while removing other-language titles', () => {
+    expect(hasChineseOrEnglishTitle('How AI changes retail operations')).toBe(true);
+    expect(hasChineseOrEnglishTitle('台灣 AI 應用案例解析')).toBe(true);
+    expect(hasChineseOrEnglishTitle('AI 企業轉型 Roadmap 2026')).toBe(true);
+    expect(hasChineseOrEnglishTitle('한국 인기 음악 모음')).toBe(false);
+    expect(hasChineseOrEnglishTitle('日本で話題の動画')).toBe(false);
+    expect(hasChineseOrEnglishTitle('🔥🔥 2026 #1')).toBe(false);
+  });
+
+  it('filters a video list to only Chinese or English titles', () => {
+    const videos = [
+      { id: 'english', title: 'Top AI tools for founders' },
+      { id: 'chinese', title: '生成式 AI 最新趨勢' },
+      { id: 'korean', title: '한국 뉴스 업데이트' },
+      { id: 'japanese', title: '今日のニュースまとめ' },
+      { id: 'empty', title: '' },
+    ];
+
+    expect(filterChineseOrEnglishTitleVideos(videos).map((video) => video.id)).toEqual(['english', 'chinese']);
   });
 
   it('normalizes YouTube API video items into card-ready data', () => {

@@ -1,9 +1,10 @@
 import { CATEGORY_MAP } from '../constants/options.js';
-import { getPublishedAfter, normalizeVideo, sortVideos, summarizeChannelStats } from './videoMetrics.js';
+import { filterChineseOrEnglishTitleVideos, getPublishedAfter, normalizeVideo, sortVideos, summarizeChannelStats } from './videoMetrics.js';
 
 const API_BASE = 'https://www.googleapis.com/youtube/v3';
 const DEFAULT_SEARCH_WINDOW = '30d';
 const DEFAULT_CHANNEL_WINDOW = '90d';
+const CACHE_VERSION = 'language-filter-v1';
 
 function getApiKey() {
   return import.meta.env.VITE_YOUTUBE_API_KEY;
@@ -44,7 +45,7 @@ export async function fetchTrendingVideos({ region = 'TW', categoryId = '', maxR
     videoCategoryId: categoryId,
   });
 
-  return payload.items.map((item) => normalizeVideo(item, { categoryMap: CATEGORY_MAP }));
+  return onlyChineseOrEnglishTitleVideos(payload.items.map((item) => normalizeVideo(item, { categoryMap: CATEGORY_MAP })));
 }
 
 export async function searchViralVideos({ query, sortBy = 'views', maxResults = 24 } = {}) {
@@ -60,7 +61,7 @@ export async function fetchDashboardSections({ sections, region = 'TW', sortBy =
   const results = [];
 
   for (const section of sections) {
-    const cacheKey = `dashboard:${section.key}:${region}:${sortBy}:${maxResultsPerSection}`;
+    const cacheKey = `dashboard:${CACHE_VERSION}:${section.key}:${region}:${sortBy}:${maxResultsPerSection}`;
     const cached = readSessionCache(cacheKey);
     if (cached) {
       results.push({ ...section, videos: cached, cached: true });
@@ -110,7 +111,7 @@ export async function fetchVideosByIds(ids, sortBy = 'views') {
     maxResults: ids.length,
   });
 
-  return sortVideos(payload.items.map((item) => normalizeVideo(item, { categoryMap: CATEGORY_MAP })), sortBy);
+  return sortVideos(onlyChineseOrEnglishTitleVideos(payload.items.map((item) => normalizeVideo(item, { categoryMap: CATEGORY_MAP }))), sortBy);
 }
 
 export async function analyzeChannel(input, { maxResults = 24, sortBy = 'views' } = {}) {
@@ -183,6 +184,10 @@ function normalizeChannel(item) {
     viewCount: Number(item.statistics?.viewCount ?? 0),
     url: `https://www.youtube.com/channel/${item.id}`,
   };
+}
+
+function onlyChineseOrEnglishTitleVideos(videos) {
+  return filterChineseOrEnglishTitleVideos(videos);
 }
 
 function readSessionCache(key) {
