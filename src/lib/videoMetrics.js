@@ -111,8 +111,14 @@ export function isShortsVideo(video) {
   return /(^|[\s#])shorts?($|[\s#])/i.test(title) || (durationSeconds > 0 && durationSeconds <= 60);
 }
 
+export function isGamingVideo(video) {
+  return String(video?.categoryId ?? '') === '20' || /gaming/i.test(String(video?.category ?? ''));
+}
+
 export function filterDisplayableVideos(videos) {
-  return filterChineseOrEnglishTitleVideos(videos).filter((video) => !isShortsVideo(video));
+  return filterChineseOrEnglishTitleVideos(videos)
+    .filter((video) => !isShortsVideo(video))
+    .filter((video) => !isGamingVideo(video));
 }
 
 export function sortVideos(videos, sortBy = 'views') {

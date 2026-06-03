@@ -1,8 +1,8 @@
 import { ExternalLink, MessageCircle, ThumbsUp, Eye, CalendarDays } from 'lucide-react';
 import { formatCount } from '../lib/videoMetrics.js';
 
-export default function VideoCard({ video, variant = 'standard' }) {
-  if (variant === 'compact') return <CompactVideoCard video={video} />;
+export default function VideoCard({ video, variant = 'standard', rank }) {
+  if (variant === 'compact') return <CompactVideoCard video={video} rank={rank} />;
 
   return (
     <article className="group overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
@@ -12,6 +12,7 @@ export default function VideoCard({ video, variant = 'standard' }) {
       <div className="space-y-3 p-4">
         <div>
           <div className="mb-2 flex flex-wrap gap-2 text-xs font-semibold">
+            {rank && <span className="rounded-full bg-slate-950 px-2.5 py-1 text-white">#{rank}</span>}
             <span className="rounded-full bg-red-50 px-2.5 py-1 text-red-600">{video.category}</span>
             <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{video.relativeTime}</span>
           </div>
@@ -37,11 +38,14 @@ export default function VideoCard({ video, variant = 'standard' }) {
   );
 }
 
-function CompactVideoCard({ video }) {
+function CompactVideoCard({ video, rank }) {
   return (
     <article className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
-      <a href={video.url} target="_blank" rel="noreferrer" className="grid grid-cols-[112px_1fr] gap-3 p-3">
-        <img src={video.thumbnail} alt={video.title} className="aspect-video w-full rounded-xl object-cover bg-slate-100" />
+      <a href={video.url} target="_blank" rel="noreferrer" className="grid grid-cols-[2rem_112px_1fr] gap-3 p-3">
+        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-950 text-xs font-black text-white">
+          {rank ?? '-'}
+        </div>
+        <img src={video.thumbnail} alt={video.title} className="aspect-video w-full rounded-xl bg-slate-100 object-cover" />
         <div className="min-w-0">
           <div className="mb-1 flex items-center gap-1.5 text-[11px] font-bold text-slate-500">
             <span className="rounded-full bg-red-50 px-2 py-0.5 text-red-600">{video.category}</span>
@@ -49,9 +53,10 @@ function CompactVideoCard({ video }) {
           </div>
           <h3 className="line-clamp-2 text-sm font-bold leading-snug text-slate-950 group-hover:text-red-600">{video.title}</h3>
           <p className="mt-1 line-clamp-1 text-xs font-medium text-slate-500">{video.channelTitle}</p>
-          <div className="mt-2 grid grid-cols-3 gap-1 text-[11px]">
+          <div className="mt-2 grid grid-cols-4 gap-1 text-[11px]">
             <CompactMetric label="Views" value={formatCount(video.views)} />
             <CompactMetric label="Likes" value={formatCount(video.likes)} />
+            <CompactMetric label="Comments" value={formatCount(video.comments)} />
             <CompactMetric label="ER" value={`${video.engagementRate}%`} />
           </div>
         </div>

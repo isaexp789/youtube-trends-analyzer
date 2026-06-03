@@ -7,6 +7,7 @@ import {
   filterDisplayableVideos,
   filterChineseOrEnglishTitleVideos,
   hasChineseOrEnglishTitle,
+  isGamingVideo,
   isShortsVideo,
   normalizeVideo,
   parseIsoDurationSeconds,
@@ -106,13 +107,19 @@ describe('video metrics helpers', () => {
     expect(isShortsVideo({ title: 'Full AI tutorial', durationSeconds: 61 })).toBe(false);
   });
 
-  it('filters out non Chinese/English titles and shorts together', () => {
+  it('identifies gaming videos by YouTube category ID or category label', () => {
+    expect(isGamingVideo({ categoryId: '20', category: 'Gaming' })).toBe(true);
+    expect(isGamingVideo({ categoryId: '28', category: 'Science & Technology' })).toBe(false);
+  });
+
+  it('filters out non Chinese/English titles, shorts, and gaming videos together', () => {
     const videos = [
-      { id: 'long-en', title: 'Top AI tools for founders', durationSeconds: 120 },
-      { id: 'long-zh', title: '生成式 AI 最新趨勢', durationSeconds: 300 },
-      { id: 'short-en', title: 'AI in 30 seconds', durationSeconds: 30 },
-      { id: 'short-tag', title: 'AI productivity #shorts', durationSeconds: 200 },
-      { id: 'foreign', title: 'Bengal Election Result LIVE | গণনার শুরুতেই কে এগিয়ে', durationSeconds: 600 },
+      { id: 'long-en', title: 'Top AI tools for founders', durationSeconds: 120, categoryId: '28', category: 'Science & Technology' },
+      { id: 'long-zh', title: '生成式 AI 最新趨勢', durationSeconds: 300, categoryId: '25', category: 'News & Politics' },
+      { id: 'short-en', title: 'AI in 30 seconds', durationSeconds: 30, categoryId: '28', category: 'Science & Technology' },
+      { id: 'short-tag', title: 'AI productivity #shorts', durationSeconds: 200, categoryId: '28', category: 'Science & Technology' },
+      { id: 'gaming', title: 'Top game trailer analysis', durationSeconds: 600, categoryId: '20', category: 'Gaming' },
+      { id: 'foreign', title: 'Bengal Election Result LIVE | গণনার শুরুতেই কে এগিয়ে', durationSeconds: 600, categoryId: '25', category: 'News & Politics' },
     ];
 
     expect(filterDisplayableVideos(videos).map((video) => video.id)).toEqual(['long-en', 'long-zh']);

@@ -1,10 +1,10 @@
 import { CATEGORY_MAP } from '../constants/options.js';
-import { filterDisplayableVideos, getPublishedAfter, normalizeVideo, sortVideos, summarizeChannelStats } from './videoMetrics.js';
+import { filterDisplayableVideos, getPublishedAfter, normalizeVideo, sortVideos } from './videoMetrics.js';
 
 const API_BASE = 'https://www.googleapis.com/youtube/v3';
 const DEFAULT_SEARCH_WINDOW = '30d';
-const DEFAULT_CHANNEL_WINDOW = '90d';
-const CACHE_VERSION = 'language-and-shorts-filter-v2';
+const CACHE_VERSION = 'daily-ranked-dashboard-v3';
+const DASHBOARD_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 function getApiKey() {
   return import.meta.env.VITE_YOUTUBE_API_KEY;
@@ -36,28 +36,7 @@ async function youtubeFetch(path, params = {}) {
   return payload;
 }
 
-export async function fetchTrendingVideos({ region = 'TW', categoryId = '', maxResults = 24 } = {}) {
-  const payload = await youtubeFetch('videos', {
-    part: 'snippet,statistics,contentDetails',
-    chart: 'mostPopular',
-    maxResults,
-    regionCode: region === 'GLOBAL' ? undefined : region,
-    videoCategoryId: categoryId,
-  });
-
-  return filterVideosForDisplay(payload.items.map((item) => normalizeVideo(item, { categoryMap: CATEGORY_MAP })));
-}
-
-export async function searchViralVideos({ query, sortBy = 'views', maxResults = 24 } = {}) {
-  if (!query?.trim()) return [];
-  return searchVideos({ query: query.trim(), sortBy, maxResults });
-}
-
-export async function fetchCategoryViralVideos({ categoryId = '', region = 'TW', sortBy = 'views', query = '', maxResults = 24 } = {}) {
-  return searchVideos({ query, categoryId, region, sortBy, maxResults });
-}
-
-export async function fetchDashboardSections({ sections, region = 'TW', sortBy = 'views', maxResultsPerSection = 6 } = {}) {
+export async function fetchDashboardSections({ sections, region = 'TW', sortBy = 'views', maxResultsPerSection = 10 } = {}) {
   const results = [];
 
   for (const section of sections) {
@@ -69,15 +48,16 @@ export async function fetchDashboardSections({ sections, region = 'TW', sortBy =
     }
 
     try {
-      const videos = await fetchCategoryViralVideos({
+      const videos = await searchRankedVideos({
         categoryId: section.categoryId,
         query: section.query,
         region,
         sortBy,
-        maxResults: maxResultsPerSection,
+        maxResults: Math.min(25, maxResultsPerSection * 3),
       });
-      writeSessionCache(cacheKey, videos);
-      results.push({ ...section, videos });
+      const rankedVideos = videos.slice(0, maxResultsPerSection);
+      writeSessionCache(cacheKey, rankedVideos);
+      results.push({ ...section, videos: rankedVideos });
     } catch (error) {
       results.push({ ...section, videos: [], error: error.message });
     }
@@ -86,7 +66,7 @@ export async function fetchDashboardSections({ sections, region = 'TW', sortBy =
   return results;
 }
 
-async function searchVideos({ query = '', categoryId = '', region = 'TW', sortBy = 'views', maxResults = 24 } = {}) {
+async function searchRankedVideos({ query = '', categoryId = '', region = 'TW', sortBy = 'views', maxResults = 25 } = {}) {
   const searchPayload = await youtubeFetch('search', {
     part: 'snippet',
     q: query,
@@ -103,7 +83,7 @@ async function searchVideos({ query = '', categoryId = '', region = 'TW', sortBy
   return fetchVideosByIds(ids, sortBy);
 }
 
-export async function fetchVideosByIds(ids, sortBy = 'views') {
+async function fetchVideosByIds(ids, sortBy = 'views') {
   if (!ids.length) return [];
   const payload = await youtubeFetch('videos', {
     part: 'snippet,statistics,contentDetails',
@@ -111,83 +91,10 @@ export async function fetchVideosByIds(ids, sortBy = 'views') {
     maxResults: ids.length,
   });
 
-  return sortVideos(filterVideosForDisplay(payload.items.map((item) => normalizeVideo(item, { categoryMap: CATEGORY_MAP }))), sortBy);
-}
-
-export async function analyzeChannel(input, { maxResults = 24, sortBy = 'views' } = {}) {
-  if (!input?.trim()) throw new Error('Please enter a channel name, ID, handle, or URL.');
-  const channel = await resolveChannel(input.trim());
-
-  const searchPayload = await youtubeFetch('search', {
-    part: 'snippet',
-    channelId: channel.id,
-    type: 'video',
-    order: 'date',
-    publishedAfter: getPublishedAfter(DEFAULT_CHANNEL_WINDOW),
-    maxResults,
-  });
-
-  const ids = searchPayload.items.map((item) => item.id.videoId).filter(Boolean);
-  const videos = await fetchVideosByIds(ids, sortBy);
-
-  return {
-    channel,
-    videos,
-    summary: summarizeChannelStats(videos),
-  };
-}
-
-async function resolveChannel(input) {
-  const channelId = extractChannelId(input);
-  if (channelId) {
-    const payload = await youtubeFetch('channels', {
-      part: 'snippet,statistics',
-      id: channelId,
-    });
-    if (payload.items?.[0]) return normalizeChannel(payload.items[0]);
-  }
-
-  const handle = extractHandle(input);
-  if (handle) {
-    const payload = await youtubeFetch('channels', {
-      part: 'snippet,statistics',
-      forHandle: handle.replace('@', ''),
-    });
-    if (payload.items?.[0]) return normalizeChannel(payload.items[0]);
-  }
-
-  const searchPayload = await youtubeFetch('search', {
-    part: 'snippet',
-    q: input.replace(/^@/, ''),
-    type: 'channel',
-    maxResults: 1,
-  });
-  const resolvedId = searchPayload.items?.[0]?.snippet?.channelId;
-  if (!resolvedId) throw new Error('Channel not found. Try a channel ID, @handle, or channel URL.');
-
-  const payload = await youtubeFetch('channels', {
-    part: 'snippet,statistics',
-    id: resolvedId,
-  });
-  if (!payload.items?.[0]) throw new Error('Channel not found.');
-  return normalizeChannel(payload.items[0]);
-}
-
-function normalizeChannel(item) {
-  return {
-    id: item.id,
-    title: item.snippet?.title ?? 'Unknown channel',
-    description: item.snippet?.description ?? '',
-    thumbnail: item.snippet?.thumbnails?.default?.url ?? '',
-    subscriberCount: Number(item.statistics?.subscriberCount ?? 0),
-    videoCount: Number(item.statistics?.videoCount ?? 0),
-    viewCount: Number(item.statistics?.viewCount ?? 0),
-    url: `https://www.youtube.com/channel/${item.id}`,
-  };
-}
-
-function filterVideosForDisplay(videos) {
-  return filterDisplayableVideos(videos);
+  return sortVideos(
+    filterDisplayableVideos(payload.items.map((item) => normalizeVideo(item, { categoryMap: CATEGORY_MAP }))),
+    sortBy,
+  );
 }
 
 function readSessionCache(key) {
@@ -195,7 +102,7 @@ function readSessionCache(key) {
     const raw = sessionStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (Date.now() - parsed.timestamp > 10 * 60 * 1000) return null;
+    if (Date.now() - parsed.timestamp > DASHBOARD_CACHE_TTL_MS) return null;
     return parsed.value;
   } catch {
     return null;
@@ -207,22 +114,5 @@ function writeSessionCache(key, value) {
     sessionStorage.setItem(key, JSON.stringify({ timestamp: Date.now(), value }));
   } catch {
     // Cache is a convenience only; ignore storage failures.
-  }
-}
-
-function extractChannelId(input) {
-  const match = input.match(/(UC[a-zA-Z0-9_-]{20,})/);
-  return match?.[1] ?? null;
-}
-
-function extractHandle(input) {
-  const match = input.match(/@([a-zA-Z0-9._-]+)/);
-  if (match) return match[1];
-  try {
-    const url = new URL(input);
-    const handlePart = url.pathname.split('/').find((part) => part.startsWith('@'));
-    return handlePart?.replace('@', '') ?? null;
-  } catch {
-    return null;
   }
 }

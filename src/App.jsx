@@ -1,284 +1,160 @@
 import { useEffect, useMemo, useState } from 'react';
-import { LayoutDashboard, PlayCircle, Search, Sparkles } from 'lucide-react';
+import { CalendarCheck, LayoutDashboard, PlayCircle, RefreshCw, Sparkles } from 'lucide-react';
 import CategorySection from './components/CategorySection.jsx';
-import ChannelSummary from './components/ChannelSummary.jsx';
 import ErrorBanner from './components/ErrorBanner.jsx';
-import VideoGrid from './components/VideoGrid.jsx';
-import { CATEGORIES, DASHBOARD_CATEGORIES, REGIONS, SORT_OPTIONS } from './constants/options.js';
-import {
-  analyzeChannel,
-  fetchCategoryViralVideos,
-  fetchDashboardSections,
-  fetchTrendingVideos,
-  searchViralVideos,
-} from './lib/youtubeApi.js';
-
-const TABS = [
-  { id: 'dashboard', label: 'Dashboard' },
-  { id: 'trending', label: 'Official trending' },
-  { id: 'search', label: 'Keyword search' },
-  { id: 'category', label: 'Category' },
-  { id: 'channel', label: 'Channel' },
-];
+import { DASHBOARD_CATEGORIES, REGIONS, SORT_OPTIONS } from './constants/options.js';
+import { fetchDashboardSections } from './lib/youtubeApi.js';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('dashboard');
   const [region, setRegion] = useState('TW');
-  const [categoryId, setCategoryId] = useState('25');
-  const [keyword, setKeyword] = useState('AI news');
   const [sortBy, setSortBy] = useState('views');
-  const [channelInput, setChannelInput] = useState('');
-  const [videos, setVideos] = useState([]);
   const [dashboardSections, setDashboardSections] = useState([]);
-  const [channelResult, setChannelResult] = useState(null);
-  const [loading, setLoading] = useState(false);
   const [dashboardLoading, setDashboardLoading] = useState(false);
   const [error, setError] = useState('');
+  const [lastUpdated, setLastUpdated] = useState(null);
 
-  const pageTitle = useMemo(() => TABS.find((tab) => tab.id === activeTab)?.label, [activeTab]);
+  const totalVideos = useMemo(
+    () => dashboardSections.reduce((sum, section) => sum + (section.videos?.length ?? 0), 0),
+    [dashboardSections],
+  );
 
   useEffect(() => {
-    if (activeTab === 'dashboard') loadDashboard();
-    if (activeTab === 'trending') loadTrending({ region, categoryId: '' });
-    if (activeTab === 'category') loadCategory();
-  }, [activeTab, region, categoryId, sortBy]);
+    loadDashboard();
+  }, [region, sortBy]);
 
-  async function runRequest(callback, { dashboard = false } = {}) {
-    if (dashboard) setDashboardLoading(true);
-    else setLoading(true);
+  async function loadDashboard() {
+    setDashboardLoading(true);
     setError('');
     try {
-      await callback();
-    } catch (err) {
-      if (dashboard) setDashboardSections([]);
-      else setVideos([]);
-      setError(err.message || 'Something went wrong. Please try again.');
-    } finally {
-      if (dashboard) setDashboardLoading(false);
-      else setLoading(false);
-    }
-  }
-
-  function loadDashboard() {
-    setChannelResult(null);
-    return runRequest(
-      async () => {
-        const data = await fetchDashboardSections({
-          sections: DASHBOARD_CATEGORIES,
-          region,
-          sortBy,
-          maxResultsPerSection: 5,
-        });
-        setDashboardSections(data);
-      },
-      { dashboard: true },
-    );
-  }
-
-  function loadTrending(params) {
-    setChannelResult(null);
-    return runRequest(async () => {
-      const data = await fetchTrendingVideos(params);
-      setVideos(data);
-    });
-  }
-
-  function loadCategory(section) {
-    setChannelResult(null);
-    if (section) {
-      setActiveTab('category');
-      setCategoryId(section.categoryId);
-    }
-    return runRequest(async () => {
-      const data = await fetchCategoryViralVideos({
-        categoryId: section?.categoryId ?? categoryId,
-        query: section?.query ?? '',
+      const data = await fetchDashboardSections({
+        sections: DASHBOARD_CATEGORIES,
         region,
         sortBy,
+        maxResultsPerSection: 10,
       });
-      setVideos(data);
-    });
-  }
-
-  function handleSearch(event) {
-    event?.preventDefault();
-    setActiveTab('search');
-    setChannelResult(null);
-    return runRequest(async () => {
-      const data = await searchViralVideos({ query: keyword, sortBy });
-      setVideos(data);
-    });
-  }
-
-  function handleChannel(event) {
-    event?.preventDefault();
-    setActiveTab('channel');
-    return runRequest(async () => {
-      const result = await analyzeChannel(channelInput, { sortBy });
-      setChannelResult(result);
-      setVideos(result.videos);
-    });
-  }
-
-  function handleTabChange(tabId) {
-    setActiveTab(tabId);
-    setError('');
-    if (tabId !== 'channel') setChannelResult(null);
+      setDashboardSections(data);
+      setLastUpdated(new Date());
+    } catch (err) {
+      setDashboardSections([]);
+      setError(err.message || 'Something went wrong. Please try again.');
+    } finally {
+      setDashboardLoading(false);
+    }
   }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="overflow-hidden bg-slate-950 text-white">
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <div className="max-w-4xl">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-sm font-semibold text-red-100">
-              <PlayCircle size={18} className="text-red-400" /> YouTube Data API v3 Analyzer
+        <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
+          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+            <div className="max-w-3xl">
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-sm font-semibold text-red-100">
+                <PlayCircle size={18} className="text-red-400" /> Daily YouTube Hot Video Dashboard
+              </div>
+              <h1 className="text-4xl font-black tracking-tight sm:text-5xl">Ranked videos by category</h1>
+              <p className="mt-4 max-w-2xl text-base leading-7 text-slate-300">
+                One daily scan across News, Business, Tech, Baseball, Tennis, and Music. Games and Shorts are excluded from the dashboard.
+              </p>
             </div>
-            <h1 className="max-w-3xl text-4xl font-black tracking-tight sm:text-5xl">
-              YouTube Hot Video Dashboard
-            </h1>
-            <p className="mt-4 max-w-2xl text-base leading-7 text-slate-300">
-              A lightweight dashboard for demos and personal use: browse key categories, search videos, and check channel performance.
-            </p>
+
+            <div className="grid gap-3 rounded-3xl border border-white/10 bg-white/10 p-4 text-sm text-slate-200 sm:grid-cols-3 lg:min-w-[420px]">
+              <SummaryMetric label="Categories" value={DASHBOARD_CATEGORIES.length} />
+              <SummaryMetric label="Videos" value={totalVideos} />
+              <SummaryMetric label="Refresh" value="Daily" />
+            </div>
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         <section className="mb-6 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex flex-wrap gap-2">
-            {TABS.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => handleTabChange(tab.id)}
-                className={`rounded-2xl px-4 py-3 text-sm font-bold transition ${
-                  activeTab === tab.id ? 'bg-slate-950 text-white shadow-lg' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+          <div className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-end">
+            <div className="grid gap-4 sm:grid-cols-2 lg:max-w-xl">
+              <Field label="Region">
+                <select value={region} onChange={(event) => setRegion(event.target.value)} className="input">
+                  {REGIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </Field>
+
+              <Field label="Rank by">
+                <select value={sortBy} onChange={(event) => setSortBy(event.target.value)} className="input">
+                  {SORT_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+
+            <button
+              onClick={loadDashboard}
+              disabled={dashboardLoading}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-red-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:bg-slate-300"
+            >
+              <RefreshCw size={16} className={dashboardLoading ? 'animate-spin' : ''} />
+              {dashboardLoading ? 'Refreshing' : 'Refresh dashboard'}
+            </button>
           </div>
 
-          <form onSubmit={handleSearch} className="mt-5 grid gap-4 lg:grid-cols-[1fr_1fr_1fr_1.5fr_auto]">
-            <Field label="Region">
-              <select value={region} onChange={(event) => setRegion(event.target.value)} className="input">
-                {REGIONS.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
-              </select>
-            </Field>
-
-            <Field label="Category">
-              <select value={categoryId} onChange={(event) => setCategoryId(event.target.value)} className="input">
-                {CATEGORIES.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
-              </select>
-            </Field>
-
-            <Field label="Sort by">
-              <select value={sortBy} onChange={(event) => setSortBy(event.target.value)} className="input">
-                {SORT_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
-              </select>
-            </Field>
-
-            <Field label="Search keyword">
-              <input value={keyword} onChange={(event) => setKeyword(event.target.value)} className="input" placeholder="e.g. AI news, ATP, MLB" />
-            </Field>
-
-            <button className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-red-600 px-5 py-3 text-sm font-bold text-white hover:bg-red-500">
-              <Search size={16} /> Search
-            </button>
-          </form>
-
-          <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_auto_auto]">
-            <form onSubmit={handleChannel} className="flex flex-col gap-3 sm:flex-row">
-              <input
-                value={channelInput}
-                onChange={(event) => setChannelInput(event.target.value)}
-                className="input"
-                placeholder="Channel name, ID, @handle, or URL"
-              />
-              <button className="rounded-2xl bg-slate-950 px-5 py-3 text-sm font-bold text-white hover:bg-red-600">Analyze channel</button>
-            </form>
-            <button onClick={() => loadCategory()} className="rounded-2xl bg-slate-100 px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-200">
-              Analyze category
-            </button>
-            <button onClick={() => loadTrending({ region, categoryId: '' })} className="rounded-2xl bg-slate-100 px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-200">
-              Official trending
-            </button>
+          <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-slate-500">
+            <span className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 font-semibold text-slate-600">
+              <CalendarCheck size={15} /> Intended for once-a-day review
+            </span>
+            <span className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 font-semibold text-slate-600">
+              <Sparkles size={15} className="text-red-500" /> Ranked · no Games · no Shorts
+            </span>
+            {lastUpdated && (
+              <span className="text-slate-400">Last updated: {lastUpdated.toLocaleString()}</span>
+            )}
           </div>
         </section>
 
         <ErrorBanner message={error} />
-        <ChannelSummary result={channelResult} />
-
-        {activeTab === 'dashboard' ? (
-          <Dashboard
-            sections={dashboardSections}
-            loading={dashboardLoading}
-            region={region}
-            sortBy={sortBy}
-            onViewAll={loadCategory}
-          />
-        ) : (
-          <>
-            <div className="mb-5 flex items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-semibold uppercase tracking-wide text-red-500">{pageTitle}</p>
-                <h2 className="text-2xl font-black text-slate-950">{videos.length ? `${videos.length} videos found` : 'Ready to analyze'}</h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Search, category, and channel results use a simple recent-window default. Official trending is YouTube's current most-popular list.
-                </p>
-              </div>
-              <div className="hidden items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-slate-600 shadow-sm sm:flex">
-                <Sparkles size={16} className="text-red-500" /> Simple demo mode
-              </div>
-            </div>
-
-            <VideoGrid videos={videos} loading={loading} />
-          </>
-        )}
+        <Dashboard sections={dashboardSections} loading={dashboardLoading} region={region} sortBy={sortBy} />
       </main>
     </div>
   );
 }
 
-function Dashboard({ sections, loading, region, sortBy, onViewAll }) {
+function Dashboard({ sections, loading, region, sortBy }) {
   return (
     <section>
       <div className="mb-5 flex items-center justify-between gap-3">
         <div>
           <p className="inline-flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-red-500">
-            <LayoutDashboard size={16} /> Category dashboard
+            <LayoutDashboard size={16} /> Daily ranked dashboard
           </p>
           <h2 className="text-2xl font-black text-slate-950">Top videos by category</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Region: {region} · Sorted by: {sortBy} · Recent videos
+            Region: {region} · Ranked by: {sortBy} · Recent 30-day search window where category-specific search is required
           </p>
-        </div>
-        <div className="hidden items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-slate-600 shadow-sm sm:flex">
-          <Sparkles size={16} className="text-red-500" /> Compact scan mode
         </div>
       </div>
 
       {loading ? (
         <div className="grid gap-4 lg:grid-cols-2">
           {Array.from({ length: 6 }).map((_, index) => (
-            <div key={index} className="h-[420px] animate-pulse rounded-3xl bg-slate-100" />
+            <div key={index} className="h-[520px] animate-pulse rounded-3xl bg-slate-100" />
           ))}
         </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {sections.map((section) => (
-            <CategorySection key={section.key} section={section} onViewAll={onViewAll} />
+            <CategorySection key={section.key} section={section} />
           ))}
         </div>
       )}
     </section>
+  );
+}
+
+function SummaryMetric({ label, value }) {
+  return (
+    <div className="rounded-2xl bg-white/10 p-3">
+      <p className="text-2xl font-black text-white">{value}</p>
+      <p className="text-xs font-bold uppercase tracking-wide text-slate-300">{label}</p>
+    </div>
   );
 }
 
