@@ -2,7 +2,7 @@ import { CATEGORY_MAP } from '../constants/options.js';
 import { filterDisplayableVideos, getPublishedAfter, normalizeVideo, sortVideos } from './videoMetrics.js';
 
 const API_BASE = 'https://www.googleapis.com/youtube/v3';
-const DEFAULT_SEARCH_WINDOW = '30d';
+const DEFAULT_SEARCH_WINDOW = '7d';
 const CACHE_VERSION = 'daily-ranked-dashboard-v3';
 const DASHBOARD_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
